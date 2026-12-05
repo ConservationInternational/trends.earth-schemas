@@ -11,12 +11,15 @@ from te_schemas import SchemaBase
 
 @marshmallow_dataclass.dataclass
 class LDNIntervention(SchemaBase):
-    """An intervention eligible for selected ARR classes and land types."""
+    """An intervention eligible for selected ARR classes and spatial scopes."""
 
     id: str
     name: str
     arr_classes: typing.List[int]
     land_types: typing.Optional[typing.List[int]] = None
+    region_ids: typing.Optional[typing.List[str]] = None
+    land_cover_classes: typing.Optional[typing.List[int]] = None
+    land_cover_layer_id: typing.Optional[str] = None
     effectiveness: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0, max=1.0)}
     )
@@ -40,12 +43,41 @@ class LDNGoal(SchemaBase):
     counting: typing.Literal["treated_area", "effective_area", "net_bau"] = (
         "treated_area"
     )
-    region_id: typing.Optional[str] = None
+    region_ids: typing.Optional[typing.List[str]] = None
     land_types: typing.Optional[typing.List[int]] = None
+    land_cover_classes: typing.Optional[typing.List[int]] = None
+    land_cover_layer_id: typing.Optional[str] = None
     hectares_per_unit: typing.Optional[float] = dataclasses.field(
         default=None, metadata={"validate": validate.Range(min=0.0)}
     )
     note_only: bool = False
+
+
+@marshmallow_dataclass.dataclass
+class LDNRegion(SchemaBase):
+    """A named polygon or stable reference to a jurisdiction boundary."""
+
+    id: str
+    name: str
+    kind: typing.Literal["polygon", "jurisdiction"]
+    source: typing.Literal["drawn", "file", "layer", "admin"]
+    wkt_geometry: typing.Optional[str] = None
+    geometry_crs: typing.Optional[str] = None
+    path: typing.Optional[str] = None
+    key_field: typing.Optional[str] = None
+    key: typing.Optional[str] = None
+    country: typing.Optional[str] = None
+
+
+@marshmallow_dataclass.dataclass
+class LDNScopeLandCover(SchemaBase):
+    """The Trends.Earth land-cover band used to label and filter scopes."""
+
+    job_id: str
+    band_index: int = dataclasses.field(metadata={"validate": validate.Range(min=1)})
+    band_name: str
+    class_legend: typing.Optional[typing.Dict[str, str]] = None
+    checksum: typing.Optional[str] = None
 
 
 @marshmallow_dataclass.dataclass
@@ -86,6 +118,15 @@ class LDNOptimizationSettings(SchemaBase):
     )
     compactness_max_candidates: int = dataclasses.field(
         default=500_000, metadata={"validate": validate.Range(min=0)}
+    )
+    # The compactness MILP stops at this many seconds (within max_run_seconds) or
+    # once its relative optimality gap is at most compactness_mip_gap.
+    compactness_time_limit_seconds: typing.Optional[int] = dataclasses.field(
+        default=180, metadata={"validate": validate.Range(min=1)}
+    )
+    compactness_mip_gap: float = dataclasses.field(
+        default=0.02,
+        metadata={"validate": validate.Range(min=0.0, max=1.0, max_inclusive=False)},
     )
     patch_min_area_km2: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0)}
