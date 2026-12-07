@@ -4,7 +4,7 @@ import dataclasses
 import typing
 
 import marshmallow_dataclass
-from marshmallow import validate
+from marshmallow import ValidationError, validate, validates_schema
 
 from te_schemas import SchemaBase
 
@@ -29,19 +29,77 @@ class LDNIntervention(SchemaBase):
 
 
 @marshmallow_dataclass.dataclass
+class LDNValueLayer(SchemaBase):
+    """A spatial value that goals can measure, constrain or maximize.
+
+    Every kind is read as a per-hectare density, so the total of a selection
+    is the sum of value x hectares: tonnes per ha give tonnes, a unitless
+    score gives score-hectares. Categorical layers map each class code to such
+    a density through ``categories``; unmapped codes are nodata.
+    """
+
+    id: str
+    name: str
+    kind: typing.Literal["density_per_ha", "score", "categorical"] = "density_per_ha"
+    unit: str = ""
+    job_id: typing.Optional[str] = None
+    path: typing.Optional[str] = None
+    band_index: int = dataclasses.field(
+        default=1, metadata={"validate": validate.Range(min=1)}
+    )
+    field: typing.Optional[str] = None
+    categories: typing.Optional[typing.Dict[str, float]] = None
+    category_labels: typing.Optional[typing.Dict[str, str]] = None
+    checksum: typing.Optional[typing.Any] = None
+
+    @validates_schema
+    def validate_categories(self, data, **kwargs):
+        if data.get("kind") == "categorical" and not data.get("categories"):
+            raise ValidationError(
+                "Categorical value layers need a value for at least one category.",
+                "categories",
+            )
+        if data.get("kind") != "categorical" and data.get("categories"):
+            raise ValidationError(
+                "Only categorical value layers have category values.", "categories"
+            )
+
+
+@marshmallow_dataclass.dataclass
 class LDNGoal(SchemaBase):
-    """A spatial or numeric target to satisfy with one or more interventions."""
+    """A target or objective for one or more interventions.
+
+    ``at_least`` and ``at_most`` goals are hard constraints on an ``amount``.
+    ``maximize`` and ``minimize`` goals are objectives without an amount;
+    with several, the plan setting ``objective_combination`` either weights
+    them (``weight``) or applies them in the order they are listed. A goal
+    measures area, or the value of ``value_layer_id`` when one is given.
+    """
 
     id: str
     name: str
     intervention_ids: typing.List[str]
-    amount: float = dataclasses.field(metadata={"validate": validate.Range(min=0.0)})
+    amount: typing.Optional[float] = dataclasses.field(
+        default=None, metadata={"validate": validate.Range(min=0.0)}
+    )
     unit: typing.Literal[
-        "ha", "km2", "percent_eligible", "percent_region", "custom"
+        "ha",
+        "km2",
+        "percent_eligible",
+        "percent_region",
+        "custom",
+        "value",
+        "percent_value",
     ] = "km2"
-    direction: typing.Literal["at_least", "at_most"] = "at_least"
+    direction: typing.Literal["at_least", "at_most", "maximize", "minimize"] = (
+        "at_least"
+    )
     counting: typing.Literal["treated_area", "effective_area", "net_bau"] = (
         "treated_area"
+    )
+    value_layer_id: typing.Optional[str] = None
+    weight: float = dataclasses.field(
+        default=1.0, metadata={"validate": validate.Range(min=0.0, min_inclusive=False)}
     )
     region_ids: typing.Optional[typing.List[str]] = None
     land_types: typing.Optional[typing.List[int]] = None
@@ -51,6 +109,27 @@ class LDNGoal(SchemaBase):
         default=None, metadata={"validate": validate.Range(min=0.0)}
     )
     note_only: bool = False
+
+    @validates_schema
+    def validate_measure(self, data, **kwargs):
+        direction = data.get("direction", "at_least")
+        unit = data.get("unit", "km2")
+        value_layer = data.get("value_layer_id")
+        if unit in ("value", "percent_value") and not value_layer:
+            raise ValidationError(
+                "Value units need a value layer.", "value_layer_id"
+            )
+        if value_layer and unit not in ("value", "percent_value"):
+            raise ValidationError(
+                "Goals on a value layer use the 'value' or 'percent_value' unit.",
+                "unit",
+            )
+        if (
+            direction in ("at_least", "at_most")
+            and not data.get("note_only")
+            and data.get("amount") is None
+        ):
+            raise ValidationError("Targets need an amount.", "amount")
 
 
 @marshmallow_dataclass.dataclass
@@ -81,10 +160,31 @@ class LDNScopeLandCover(SchemaBase):
 
 
 @marshmallow_dataclass.dataclass
+class LDNExclusions(SchemaBase):
+    """Plan-wide areas where no intervention may be placed."""
+
+    region_ids: typing.Optional[typing.List[str]] = None
+    land_cover_classes: typing.Optional[typing.List[int]] = None
+    land_cover_layer_id: typing.Optional[str] = None
+
+
+@marshmallow_dataclass.dataclass
 class LDNOptimizationSettings(SchemaBase):
     """Settings for deriving planning units and solving an LDN allocation."""
 
-    objective: typing.Literal["min_cost", "best_progress"] = "min_cost"
+    objective: typing.Literal["min_cost", "max_benefit", "best_progress"] = "min_cost"
+    # How several maximize/minimize goals combine: a weighted sum of each
+    # goal's share of its own best achievable value, or one after another in
+    # goal order, each kept within objective_tolerance of its optimum.
+    objective_combination: typing.Literal["weighted", "ordered"] = "weighted"
+    objective_tolerance: float = dataclasses.field(
+        default=0.001,
+        metadata={"validate": validate.Range(min=0.0, max=1.0, max_inclusive=False)},
+    )
+    # Quantile bins per value layer when grouping pixels into planning units.
+    value_bins: int = dataclasses.field(
+        default=32, metadata={"validate": validate.Range(min=2, max=1024)}
+    )
     budget: typing.Optional[float] = dataclasses.field(
         default=None, metadata={"validate": validate.Range(min=0.0)}
     )
@@ -105,7 +205,8 @@ class LDNOptimizationSettings(SchemaBase):
     cost_raster_path: typing.Optional[str] = None
     risk_raster_path: typing.Optional[str] = None
     # "standard" minimizes boundary length without changing cost, shortfall or
-    # priority; "strong" may trade priority (never cost) for compactness.
+    # objective value; "strong" may trade objective value (never cost or
+    # shortfall) for compactness.
     compactness: typing.Literal["off", "standard", "strong"] = "standard"
     compactness_weight: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0, min_inclusive=False)}

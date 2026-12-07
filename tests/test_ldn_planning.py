@@ -2,11 +2,13 @@ import pytest
 from marshmallow.exceptions import ValidationError
 
 from te_schemas.ldn_planning import (
+    LDNExclusions,
     LDNGoal,
     LDNIntervention,
     LDNOptimizationSettings,
     LDNRegion,
     LDNScopeLandCover,
+    LDNValueLayer,
 )
 
 
@@ -127,3 +129,64 @@ def test_scope_region_and_land_cover_schemas_validate():
         LDNScopeLandCover.schema().load(
             {"job_id": "job", "band_index": 0, "band_name": "Land cover"}
         )
+
+
+def test_value_goals_and_objectives_validate():
+    goal = LDNGoal.schema().load(
+        {
+            "id": "soc",
+            "name": "Maximize SOC",
+            "intervention_ids": ["restore"],
+            "direction": "maximize",
+            "unit": "value",
+            "value_layer_id": "soc",
+            "weight": 2.0,
+        }
+    )
+    assert goal.amount is None
+    assert goal.weight == 2.0
+    for invalid in (
+        # Value units need a value layer, and value layers need value units.
+        {"direction": "maximize", "unit": "value"},
+        {"direction": "at_least", "amount": 1, "value_layer_id": "soc"},
+        # Hard targets need an amount.
+        {"direction": "at_least", "unit": "km2"},
+        {"direction": "maximize", "unit": "value", "value_layer_id": "s", "weight": 0},
+    ):
+        with pytest.raises(ValidationError):
+            LDNGoal.schema().load(
+                {"id": "g", "name": "G", "intervention_ids": ["r"], **invalid}
+            )
+    note = LDNGoal.schema().load(
+        {"id": "g", "name": "G", "intervention_ids": ["r"], "note_only": True}
+    )
+    assert note.amount is None
+
+
+def test_value_layer_and_plan_settings_validate():
+    layer = LDNValueLayer.schema().load(
+        {
+            "id": "cover",
+            "name": "Habitat value",
+            "kind": "categorical",
+            "job_id": "job",
+            "categories": {"1": 3.0, "2": -1.5},
+        }
+    )
+    assert layer.categories == {"1": 3.0, "2": -1.5}
+    with pytest.raises(ValidationError):
+        LDNValueLayer.schema().load({"id": "c", "name": "C", "kind": "categorical"})
+    with pytest.raises(ValidationError):
+        LDNValueLayer.schema().load(
+            {"id": "c", "name": "C", "kind": "score", "categories": {"1": 1}}
+        )
+    settings = LDNOptimizationSettings.schema().load(
+        {"objective": "max_benefit", "objective_combination": "ordered"}
+    )
+    assert settings.objective_tolerance == 0.001
+    assert settings.value_bins == 32
+    with pytest.raises(ValidationError):
+        LDNOptimizationSettings.schema().load({"objective_combination": "lexical"})
+    exclusions = LDNExclusions(region_ids=["park"], land_cover_classes=[7])
+    loaded = LDNExclusions.schema().load(LDNExclusions.schema().dump(exclusions))
+    assert loaded.region_ids == ["park"]
