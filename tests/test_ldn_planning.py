@@ -174,6 +174,12 @@ def test_value_layer_and_plan_settings_validate():
         }
     )
     assert layer.categories == {"1": 3.0, "2": -1.5}
+    assert layer.bins == 32
+    layer.bins = 16
+    assert LDNValueLayer.schema().load(LDNValueLayer.schema().dump(layer)).bins == 16
+    for bins in (1, 1025):
+        with pytest.raises(ValidationError):
+            LDNValueLayer.schema().load({"id": "c", "name": "C", "bins": bins})
     with pytest.raises(ValidationError):
         LDNValueLayer.schema().load({"id": "c", "name": "C", "kind": "categorical"})
     with pytest.raises(ValidationError):
@@ -184,7 +190,19 @@ def test_value_layer_and_plan_settings_validate():
         {"objective": "max_benefit", "objective_combination": "ordered"}
     )
     assert settings.objective_tolerance == 0.001
-    assert settings.value_bins == 32
+    assert settings.cost_risk_bins == 32
+    assert settings.max_strata == 2_000_000
+    custom = LDNOptimizationSettings(cost_risk_bins=8, max_strata=1234)
+    loaded_settings = LDNOptimizationSettings.schema().load(custom.dump())
+    assert loaded_settings.cost_risk_bins == 8
+    assert loaded_settings.max_strata == 1234
+    for invalid in (
+        {"cost_risk_bins": 1},
+        {"cost_risk_bins": 1025},
+        {"max_strata": 0},
+    ):
+        with pytest.raises(ValidationError):
+            LDNOptimizationSettings.schema().load(invalid)
     with pytest.raises(ValidationError):
         LDNOptimizationSettings.schema().load({"objective_combination": "lexical"})
     exclusions = LDNExclusions(region_ids=["park"], land_cover_classes=[7])

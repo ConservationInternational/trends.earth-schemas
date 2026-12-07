@@ -35,7 +35,8 @@ class LDNValueLayer(SchemaBase):
     Every kind is read as a per-hectare density, so the total of a selection
     is the sum of value x hectares: tonnes per ha give tonnes, a unitless
     score gives score-hectares. Categorical layers map each class code to such
-    a density through ``categories``; unmapped codes are nodata.
+    a density through ``categories``; unmapped codes are nodata. ``bins`` is
+    this layer's independent maximum number of optimization value classes.
     """
 
     id: str
@@ -48,6 +49,9 @@ class LDNValueLayer(SchemaBase):
         default=1, metadata={"validate": validate.Range(min=1)}
     )
     field: typing.Optional[str] = None
+    bins: int = dataclasses.field(
+        default=32, metadata={"validate": validate.Range(min=2, max=1024)}
+    )
     categories: typing.Optional[typing.Dict[str, float]] = None
     category_labels: typing.Optional[typing.Dict[str, str]] = None
     checksum: typing.Optional[typing.Any] = None
@@ -181,9 +185,11 @@ class LDNOptimizationSettings(SchemaBase):
         default=0.001,
         metadata={"validate": validate.Range(min=0.0, max=1.0, max_inclusive=False)},
     )
-    # Quantile bins per value layer when grouping pixels into planning units.
-    value_bins: int = dataclasses.field(
+    cost_risk_bins: int = dataclasses.field(
         default=32, metadata={"validate": validate.Range(min=2, max=1024)}
+    )
+    max_strata: int = dataclasses.field(
+        default=2_000_000, metadata={"validate": validate.Range(min=1)}
     )
     budget: typing.Optional[float] = dataclasses.field(
         default=None, metadata={"validate": validate.Range(min=0.0)}
