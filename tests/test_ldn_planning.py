@@ -68,6 +68,21 @@ def test_intervention_and_goal_schemas_validate_ranges():
                 "amount": -1,
             }
         )
+    intervention = LDNIntervention.schema().load(
+        {
+            "id": "reverse",
+            "name": "Reverse",
+            "arr_classes": [3],
+            "cost_raster_path": "costs.tif",
+            "cost_classes": 8,
+        }
+    )
+    assert intervention.cost_raster_path == "costs.tif"
+    assert intervention.cost_classes == 8
+    with pytest.raises(ValidationError):
+        LDNIntervention.schema().load(
+            {"id": "reverse", "name": "Reverse", "arr_classes": [3], "cost_classes": 1}
+        )
 
 
 def test_spatial_scope_fields_round_trip():
@@ -190,15 +205,15 @@ def test_value_layer_and_plan_settings_validate():
         {"objective": "max_benefit", "objective_combination": "ordered"}
     )
     assert settings.objective_tolerance == 0.001
-    assert settings.cost_risk_bins == 32
+    assert settings.risk_bins == 32
     assert settings.max_strata == 2_000_000
-    custom = LDNOptimizationSettings(cost_risk_bins=8, max_strata=1234)
+    custom = LDNOptimizationSettings(risk_bins=8, max_strata=1234)
     loaded_settings = LDNOptimizationSettings.schema().load(custom.dump())
-    assert loaded_settings.cost_risk_bins == 8
+    assert loaded_settings.risk_bins == 8
     assert loaded_settings.max_strata == 1234
     for invalid in (
-        {"cost_risk_bins": 1},
-        {"cost_risk_bins": 1025},
+        {"risk_bins": 1},
+        {"risk_bins": 1025},
         {"max_strata": 0},
     ):
         with pytest.raises(ValidationError):

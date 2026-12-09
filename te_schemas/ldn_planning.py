@@ -26,6 +26,12 @@ class LDNIntervention(SchemaBase):
     relative_cost_per_km2: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0)}
     )
+    # Optional per-pixel multiplier of relative_cost_per_km2. Pixels where it
+    # has no data cannot receive this intervention.
+    cost_raster_path: typing.Optional[str] = None
+    cost_classes: int = dataclasses.field(
+        default=32, metadata={"validate": validate.Range(min=2, max=1024)}
+    )
 
 
 @marshmallow_dataclass.dataclass
@@ -185,7 +191,7 @@ class LDNOptimizationSettings(SchemaBase):
         default=0.001,
         metadata={"validate": validate.Range(min=0.0, max=1.0, max_inclusive=False)},
     )
-    cost_risk_bins: int = dataclasses.field(
+    risk_bins: int = dataclasses.field(
         default=32, metadata={"validate": validate.Range(min=2, max=1024)}
     )
     max_strata: int = dataclasses.field(
@@ -208,7 +214,6 @@ class LDNOptimizationSettings(SchemaBase):
     threads: int = dataclasses.field(
         default=0, metadata={"validate": validate.Range(min=0)}
     )
-    cost_raster_path: typing.Optional[str] = None
     risk_raster_path: typing.Optional[str] = None
     # "standard" minimizes boundary length without changing cost, shortfall or
     # objective value; "strong" may trade objective value (never cost or
