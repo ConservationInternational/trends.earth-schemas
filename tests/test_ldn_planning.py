@@ -26,6 +26,7 @@ def test_ldn_planning_settings_round_trip():
     assert loaded.compactness_balance == "auto"
     assert loaded.compactness_max_loss_percent == 10.0
     assert loaded.compactness_adjacency == "same_intervention"
+    assert loaded.compactness_strength is None
     assert loaded.compactness_time_limit_seconds is None
 
 
@@ -53,6 +54,7 @@ def test_compactness_settings_validate():
         {"compactness_balance": "maximal"},
         {"compactness_max_loss_percent": -0.1},
         {"compactness_max_loss_percent": 50.1},
+        {"compactness_strength": -0.1},
         {"compactness_time_limit_seconds": 0},
         {"compactness_time_limit_seconds": -1},
     ):

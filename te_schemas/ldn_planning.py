@@ -223,7 +223,9 @@ class LDNOptimizationSettings(SchemaBase):
     compactness_adjacency: typing.Literal["same_intervention", "any_intervention"] = (
         "same_intervention"
     )
-    compactness_strength: typing.Optional[float] = None
+    compactness_strength: typing.Optional[float] = dataclasses.field(
+        default=None, metadata={"validate": validate.Range(min=0.0)}
+    )
     compactness_outer_edge_factor: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0, max=1.0)}
     )
