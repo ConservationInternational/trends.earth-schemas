@@ -230,7 +230,7 @@ class LDNOptimizationSettings(SchemaBase):
         default=1.0, metadata={"validate": validate.Range(min=0.0, max=1.0)}
     )
     compactness_max_candidates: int = dataclasses.field(
-        default=500_000, metadata={"validate": validate.Range(min=0)}
+        default=3_000_000, metadata={"validate": validate.Range(min=0)}
     )
     compactness_time_limit_seconds: typing.Optional[int] = dataclasses.field(
         default=None, metadata={"validate": validate.Range(min=1)}

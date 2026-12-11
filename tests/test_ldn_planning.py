@@ -20,7 +20,7 @@ def test_ldn_planning_settings_round_trip():
     assert loaded.objective == "best_progress"
     assert loaded.budget == 250.0
     assert loaded.planning_unit_target_cells == 500_000
-    assert loaded.compactness_max_candidates == 500_000
+    assert loaded.compactness_max_candidates == 3_000_000
     assert loaded.solver_backend == "scipy"
     assert loaded.compactness is True
     assert loaded.compactness_balance == "auto"
