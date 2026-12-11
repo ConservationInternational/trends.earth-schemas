@@ -215,30 +215,23 @@ class LDNOptimizationSettings(SchemaBase):
         default=0, metadata={"validate": validate.Range(min=0)}
     )
     risk_raster_path: typing.Optional[str] = None
-    # "standard" minimizes boundary length without changing cost, shortfall or
-    # objective value; "strong" may trade objective value (never cost or
-    # shortfall) for compactness.
-    compactness: typing.Literal["off", "standard", "strong"] = "standard"
-    compactness_weight: float = dataclasses.field(
-        default=1.0, metadata={"validate": validate.Range(min=0.0, min_inclusive=False)}
+    compactness: bool = True
+    compactness_balance: typing.Literal["auto", "efficient", "compact"] = "auto"
+    compactness_max_loss_percent: float = dataclasses.field(
+        default=10.0, metadata={"validate": validate.Range(min=0.0, max=50.0)}
     )
     compactness_adjacency: typing.Literal["same_intervention", "any_intervention"] = (
         "same_intervention"
     )
+    compactness_strength: typing.Optional[float] = None
     compactness_outer_edge_factor: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0, max=1.0)}
     )
     compactness_max_candidates: int = dataclasses.field(
         default=500_000, metadata={"validate": validate.Range(min=0)}
     )
-    # The compactness MILP stops at this many seconds (within max_run_seconds) or
-    # once its relative optimality gap is at most compactness_mip_gap.
     compactness_time_limit_seconds: typing.Optional[int] = dataclasses.field(
-        default=180, metadata={"validate": validate.Range(min=1)}
-    )
-    compactness_mip_gap: float = dataclasses.field(
-        default=0.02,
-        metadata={"validate": validate.Range(min=0.0, max=1.0, max_inclusive=False)},
+        default=None, metadata={"validate": validate.Range(min=1)}
     )
     patch_min_area_km2: float = dataclasses.field(
         default=1.0, metadata={"validate": validate.Range(min=0.0)}

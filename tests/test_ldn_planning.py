@@ -22,26 +22,39 @@ def test_ldn_planning_settings_round_trip():
     assert loaded.planning_unit_target_cells == 500_000
     assert loaded.compactness_max_candidates == 500_000
     assert loaded.solver_backend == "scipy"
-    assert loaded.compactness == "standard"
+    assert loaded.compactness is True
+    assert loaded.compactness_balance == "auto"
+    assert loaded.compactness_max_loss_percent == 10.0
+    assert loaded.compactness_adjacency == "same_intervention"
+    assert loaded.compactness_time_limit_seconds is None
 
 
 def test_compactness_settings_validate():
     loaded = LDNOptimizationSettings.schema().load(
-        {"compactness": "strong", "compactness_weight": 2.0}
+        {
+            "compactness": False,
+            "compactness_balance": "compact",
+            "compactness_max_loss_percent": 20.0,
+            "compactness_adjacency": "any_intervention",
+            "compactness_time_limit_seconds": 90,
+            "compactness_strength": 2.0,
+        }
     )
-    assert loaded.compactness == "strong"
-    with pytest.raises(ValidationError):
-        LDNOptimizationSettings.schema().load({"compactness": "maximal"})
+    assert loaded.compactness is False
+    assert loaded.compactness_balance == "compact"
+    assert loaded.compactness_max_loss_percent == 20.0
+    assert loaded.compactness_adjacency == "any_intervention"
+    assert loaded.compactness_time_limit_seconds == 90
+    assert loaded.compactness_strength == 2.0
+
     with pytest.raises(ValidationError):
         LDNOptimizationSettings.schema().load({"compactness_outer_edge_factor": 1.5})
-    loaded = LDNOptimizationSettings.schema().load(
-        {"compactness_time_limit_seconds": None, "compactness_mip_gap": 0.0}
-    )
-    assert loaded.compactness_time_limit_seconds is None
     for invalid in (
-        {"compactness_mip_gap": 1.0},
-        {"compactness_mip_gap": -0.1},
+        {"compactness_balance": "maximal"},
+        {"compactness_max_loss_percent": -0.1},
+        {"compactness_max_loss_percent": 50.1},
         {"compactness_time_limit_seconds": 0},
+        {"compactness_time_limit_seconds": -1},
     ):
         with pytest.raises(ValidationError):
             LDNOptimizationSettings.schema().load(invalid)
