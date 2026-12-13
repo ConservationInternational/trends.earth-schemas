@@ -14,74 +14,45 @@
 
 ## Build and Testing Instructions
 
-### Prerequisites
-**CRITICAL:** GDAL is required for tests and some runtime functionality. Always install GDAL before running tests:
+### Python Environment
+
+For host-side development and tests in this checkout, use the shared venv at `../trends.earth/venv`. Run its interpreter by absolute path; don't create another environment or install Python packages system-wide. If a Python dependency or tool is missing, install it into the shared venv with `V -m pip install <package>`. The CI workflow's apt and pip commands describe its isolated runner and are not local setup instructions. The shared venv already includes GDAL bindings for tests.
+
+### Test, Lint, and Documentation Commands
+
+Run these commands from the repository root:
 
 ```bash
-# Install system GDAL
-sudo apt-get update
-sudo apt-get install -y python3-gdal gdal-bin libgdal-dev
+V=/home/azvoleff/Code/LandDegradation/trends.earth/venv/bin/python
 
-# Install Python GDAL bindings
-pip install GDAL==`gdal-config --version`
+# Test this checkout (use PYTHONPATH to avoid changing the venv installation).
+PYTHONPATH="$PWD" "$V" -m pytest -q
+
+# Lint and format (install ruff into the venv if it is missing).
+"$V" -m ruff check --output-format=github .
+"$V" -m ruff format
+
+# Build documentation when relevant (install Sphinx packages into the venv if missing).
+"$V" -m sphinx -b html docs/source docs/build
 ```
 
-**Network Timeout Note:** If pip install fails with timeout errors, try increasing timeout: `pip install --timeout 300 -e .` or install dependencies individually.
-
-### Standard Development Workflow
-
-1. **Install package in development mode:**
-   ```bash
-   pip install -e .
-   ```
-
-2. **Install test dependencies:**
-   ```bash
-   pip install pytest
-   ```
-
-3. **Run tests (requires GDAL):**
-   ```bash
-   pytest -v
-   ```
-   - **Expected:** 20 tests should pass in ~0.5 seconds
-   - **If tests fail:** Check GDAL installation first
-
-4. **Lint code:**
-   ```bash
-   pip install ruff
-   ruff check --output-format=github .
-   ```
-   - **Expected:** No output (clean code)
-
-5. **Format code:**
-   ```bash
-   ruff format
-   ```
-
-6. **Build documentation:**
-   ```bash
-   pip install sphinx sphinx_rtd_theme
-   cd docs/source
-   sphinx-build -b html . ../build
-   ```
+The test suite requires GDAL and project dependencies. Install missing Python packages into the shared venv, not system-wide. The full suite currently contains about 200 tests and should complete in a few seconds.
 
 ### Pre-commit Hooks (Optional)
-The repository includes pre-commit configuration but may fail due to network timeouts in some environments. If pre-commit fails with network errors, focus on manual linting with `ruff check` and `ruff format`.
+
+The repository includes pre-commit configuration. If needed, install `pre-commit` into the shared venv and run it using that environment; don't install Python tooling system-wide. If pre-commit fails due to network timeouts, use the manual Ruff commands above.
 
 ## CI/CD and Validation
 
 ### GitHub Actions Workflows
-- **test.yaml:** Runs pytest on Python 3.12-3.13 with GDAL installation
+- **test.yaml:** Runs pytest on Python 3.12-3.14 with GDAL installation
 - **ruff.yaml:** Runs `ruff check --output-format=github .` for linting
 
 ### Validation Checklist
-Before making changes, always:
-1. Install GDAL dependencies
-2. Run `pip install -e .` to install in development mode
-3. Run `pytest -v` to ensure tests pass
-4. Run `ruff check` for linting
-5. Run `ruff format` for formatting
+Before finishing a change:
+1. Run the relevant tests with the shared venv and local checkout on `PYTHONPATH`.
+2. Run `ruff check` and `ruff format` using the shared venv when code formatting or linting is relevant.
+3. If a `te_schemas` change may affect downstream consumers, also run the `te_algorithms` and plugin test suites as described in the main Trends.Earth repository instructions.
 
 ### Breaking Changes Considerations
 **IMPORTANT:** The `conservationinternational/trends.earth-algorithms` repository depends on these schemas. When making changes:
@@ -134,38 +105,30 @@ Before making changes, always:
 ## Common Pitfalls and Solutions
 
 ### GDAL Installation Issues
-**Problem:** Tests fail with "No module named 'osgeo'"
-**Solution:** Always install GDAL system dependencies first, then Python bindings:
-```bash
-sudo apt-get install python3-gdal gdal-bin libgdal-dev
-pip install GDAL==`gdal-config --version`
-```
+**Problem:** Tests fail with "No module named 'osgeo'".
+**Solution:** Run tests with the Python interpreter from `../trends.earth/venv`, which includes GDAL bindings. Do not install Python packages system-wide.
 
 ### Network Timeout Issues
-**Problem:** pip install fails with ReadTimeoutError or connection timeouts
-**Solution:** Increase timeout and retry: `pip install --timeout 300 -e .` or install dependencies individually
+**Problem:** Installing a missing dependency into the shared venv fails with timeouts.
+**Solution:** Retry with a longer timeout, for example `V -m pip install --timeout 300 <package>`. Do not switch to a system-wide pip install.
 
 ### Test Execution
 **Problem:** Tests fail to collect or run
-**Solution:** Ensure proper installation order:
-1. Install GDAL system packages
-2. Install Python GDAL bindings
-3. Install package in development mode: `pip install -e .`
-4. Install test dependencies: `pip install pytest`
-5. Run tests: `pytest -v`
+**Solution:** Check that tests use the shared `trends.earth/venv` interpreter and run from this repository with `PYTHONPATH="$PWD"`. Install missing Python dependencies into that venv, then rerun `"$V" -m pytest -q`.
 
 ### Import Errors
 **Problem:** Import errors for te_schemas modules
-**Solution:** Install in development mode: `pip install -e .`
+**Solution:** Run from the repository root with `PYTHONPATH="$PWD"` and the shared venv interpreter.
 
 ### Documentation Build
 **Problem:** Sphinx build fails
-**Solution:** Install documentation dependencies: `pip install sphinx sphinx_rtd_theme`, then use direct sphinx-build from `docs/source/`
+**Solution:** Install missing Sphinx packages into the shared venv, then run `V -m sphinx -b html docs/source docs/build`.
 
 ### Linting and Formatting
 **Always use ruff** for code quality:
 - `ruff check --output-format=github .` for CI-compatible linting
 - `ruff format` for automatic formatting
+- Run both through the shared `trends.earth/venv`; install Ruff there if it is missing.
 - Configuration is in `.pre-commit-config.yaml`
 
 ## Trust These Instructions
@@ -175,4 +138,4 @@ These instructions are comprehensive and validated. **Only search for additional
 - You need to understand specific schema implementation details
 - The build environment differs significantly from the standard Python development setup
 
-**Always start with the Prerequisites section** when setting up the development environment, as GDAL installation is critical for proper functionality.
+Use the shared `trends.earth/venv` for host-side setup and testing; do not install Python packages system-wide.
