@@ -138,12 +138,11 @@ class LDNGoal(SchemaBase):
         unit = data.get("unit", "km2")
         value_layer = data.get("value_layer_id")
         if unit in ("value", "percent_value") and not value_layer:
-            raise ValidationError(
-                "Value units need a value layer.", "value_layer_id"
-            )
+            raise ValidationError("Value units need a value layer.", "value_layer_id")
         if value_layer and unit not in ("value", "percent_value"):
             raise ValidationError(
-                "Goals on a value layer use the 'value' or 'percent_value' unit.",
+                "Targets and objectives on a value layer use the 'value' or "
+                "'percent_value' unit.",
                 "unit",
             )
         if (
