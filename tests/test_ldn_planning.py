@@ -89,14 +89,31 @@ def test_intervention_and_goal_schemas_validate_ranges():
             "name": "Reverse",
             "arr_classes": [3],
             "cost_raster_path": "costs.tif",
+            "cost_raster_band": 2,
             "cost_classes": 8,
+            "effectiveness_raster_path": "effectiveness.tif",
+            "effectiveness_raster_band": 3,
+            "effectiveness_classes": 16,
         }
     )
     assert intervention.cost_raster_path == "costs.tif"
+    assert intervention.cost_raster_band == 2
     assert intervention.cost_classes == 8
+    assert intervention.effectiveness_raster_path == "effectiveness.tif"
+    assert intervention.effectiveness_raster_band == 3
+    assert intervention.effectiveness_classes == 16
     with pytest.raises(ValidationError):
         LDNIntervention.schema().load(
             {"id": "reverse", "name": "Reverse", "arr_classes": [3], "cost_classes": 1}
+        )
+    with pytest.raises(ValidationError):
+        LDNIntervention.schema().load(
+            {
+                "id": "reverse",
+                "name": "Reverse",
+                "arr_classes": [3],
+                "effectiveness_raster_band": 0,
+            }
         )
 
 

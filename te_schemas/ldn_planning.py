@@ -29,7 +29,19 @@ class LDNIntervention(SchemaBase):
     # Optional per-pixel multiplier of relative_cost_per_km2. Pixels where it
     # has no data cannot receive this intervention.
     cost_raster_path: typing.Optional[str] = None
+    cost_raster_band: int = dataclasses.field(
+        default=1, metadata={"validate": validate.Range(min=1)}
+    )
     cost_classes: int = dataclasses.field(
+        default=32, metadata={"validate": validate.Range(min=2, max=1024)}
+    )
+    # Optional per-pixel multiplier of effectiveness. Pixels where it has no
+    # data cannot receive this intervention.
+    effectiveness_raster_path: typing.Optional[str] = None
+    effectiveness_raster_band: int = dataclasses.field(
+        default=1, metadata={"validate": validate.Range(min=1)}
+    )
+    effectiveness_classes: int = dataclasses.field(
         default=32, metadata={"validate": validate.Range(min=2, max=1024)}
     )
 
