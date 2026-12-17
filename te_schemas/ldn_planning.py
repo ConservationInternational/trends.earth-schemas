@@ -223,8 +223,12 @@ class LDNOptimizationSettings(SchemaBase):
         default=600, metadata={"validate": validate.Range(min=1)}
     )
     threads: int = dataclasses.field(
-        default=0, metadata={"validate": validate.Range(min=0)}
+        default=0, metadata={"validate": validate.Range(min=0, max=64)}
     )
+    worker_threads: int = dataclasses.field(
+        default=1, metadata={"validate": validate.Range(min=1, max=16)}
+    )
+    compactness_mode: typing.Literal["auto", "greedy", "full"] = "auto"
     risk_raster_path: typing.Optional[str] = None
     compactness: bool = True
     compactness_balance: typing.Literal["auto", "efficient", "compact"] = "auto"
@@ -241,7 +245,7 @@ class LDNOptimizationSettings(SchemaBase):
         default=1.0, metadata={"validate": validate.Range(min=0.0, max=1.0)}
     )
     compactness_max_candidates: int = dataclasses.field(
-        default=3_000_000, metadata={"validate": validate.Range(min=0)}
+        default=100_000, metadata={"validate": validate.Range(min=0)}
     )
     compactness_time_limit_seconds: typing.Optional[int] = dataclasses.field(
         default=None, metadata={"validate": validate.Range(min=1)}

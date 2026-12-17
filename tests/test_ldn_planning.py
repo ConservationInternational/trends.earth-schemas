@@ -20,8 +20,11 @@ def test_ldn_planning_settings_round_trip():
     assert loaded.objective == "best_progress"
     assert loaded.budget == 250.0
     assert loaded.planning_unit_target_cells == 500_000
-    assert loaded.compactness_max_candidates == 3_000_000
+    assert loaded.compactness_max_candidates == 100_000
     assert loaded.solver_backend == "scipy"
+    assert loaded.compactness_mode == "auto"
+    assert loaded.threads == 0
+    assert loaded.worker_threads == 1
     assert loaded.compactness is True
     assert loaded.compactness_balance == "auto"
     assert loaded.compactness_max_loss_percent == 10.0
@@ -39,6 +42,9 @@ def test_compactness_settings_validate():
             "compactness_adjacency": "any_intervention",
             "compactness_time_limit_seconds": 90,
             "compactness_strength": 2.0,
+            "compactness_mode": "greedy",
+            "threads": 8,
+            "worker_threads": 4,
         }
     )
     assert loaded.compactness is False
@@ -47,6 +53,9 @@ def test_compactness_settings_validate():
     assert loaded.compactness_adjacency == "any_intervention"
     assert loaded.compactness_time_limit_seconds == 90
     assert loaded.compactness_strength == 2.0
+    assert loaded.compactness_mode == "greedy"
+    assert loaded.threads == 8
+    assert loaded.worker_threads == 4
 
     with pytest.raises(ValidationError):
         LDNOptimizationSettings.schema().load({"compactness_outer_edge_factor": 1.5})
@@ -57,6 +66,10 @@ def test_compactness_settings_validate():
         {"compactness_strength": -0.1},
         {"compactness_time_limit_seconds": 0},
         {"compactness_time_limit_seconds": -1},
+        {"compactness_mode": "unbounded"},
+        {"threads": 65},
+        {"worker_threads": 0},
+        {"worker_threads": 17},
     ):
         with pytest.raises(ValidationError):
             LDNOptimizationSettings.schema().load(invalid)
