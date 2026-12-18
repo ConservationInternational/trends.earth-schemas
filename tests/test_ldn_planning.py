@@ -1,6 +1,5 @@
 import pytest
 from marshmallow.exceptions import ValidationError
-
 from te_schemas.ldn_planning import (
     LDNExclusions,
     LDNGoal,
@@ -22,13 +21,13 @@ def test_ldn_planning_settings_round_trip():
     assert loaded.planning_unit_target_cells == 500_000
     assert loaded.compactness_max_candidates == 100_000
     assert loaded.solver_backend == "scipy"
-    assert loaded.compactness_mode == "auto"
+    assert loaded.compactness_mode == "balanced"
     assert loaded.threads == 0
     assert loaded.worker_threads == 1
     assert loaded.compactness is True
     assert loaded.compactness_balance == "auto"
     assert loaded.compactness_max_loss_percent == 10.0
-    assert loaded.compactness_adjacency == "same_intervention"
+    assert loaded.compactness_action_weights is None
     assert loaded.compactness_strength is None
     assert loaded.compactness_time_limit_seconds is None
 
@@ -39,10 +38,9 @@ def test_compactness_settings_validate():
             "compactness": False,
             "compactness_balance": "compact",
             "compactness_max_loss_percent": 20.0,
-            "compactness_adjacency": "any_intervention",
             "compactness_time_limit_seconds": 90,
             "compactness_strength": 2.0,
-            "compactness_mode": "greedy",
+            "compactness_mode": "fast",
             "threads": 8,
             "worker_threads": 4,
         }
@@ -50,12 +48,19 @@ def test_compactness_settings_validate():
     assert loaded.compactness is False
     assert loaded.compactness_balance == "compact"
     assert loaded.compactness_max_loss_percent == 20.0
-    assert loaded.compactness_adjacency == "any_intervention"
     assert loaded.compactness_time_limit_seconds == 90
     assert loaded.compactness_strength == 2.0
-    assert loaded.compactness_mode == "greedy"
+    assert loaded.compactness_mode == "fast"
     assert loaded.threads == 8
     assert loaded.worker_threads == 4
+    weights = {
+        "restore": {"restore": 1.0, "avoid": 0.5},
+        "avoid": {"restore": 0.5, "avoid": 1.0},
+    }
+    loaded_weights = LDNOptimizationSettings.schema().load(
+        {"compactness_action_weights": weights}
+    )
+    assert loaded_weights.compactness_action_weights == weights
 
     with pytest.raises(ValidationError):
         LDNOptimizationSettings.schema().load({"compactness_outer_edge_factor": 1.5})
@@ -70,6 +75,9 @@ def test_compactness_settings_validate():
         {"threads": 65},
         {"worker_threads": 0},
         {"worker_threads": 17},
+        {"compactness_action_weights": {"restore": {"avoid": 0.5}}},
+        {"compactness_action_weights": {"restore": {"restore": 1.1}}},
+        {"compactness_action_weights": {"restore": {"restore": float("inf")}}},
     ):
         with pytest.raises(ValidationError):
             LDNOptimizationSettings.schema().load(invalid)

@@ -1,12 +1,41 @@
 """Schemas for LDN planning interventions, goals, and optimizer settings."""
 
 import dataclasses
+import math
 import typing
 
 import marshmallow_dataclass
 from marshmallow import ValidationError, validate, validates_schema
 
 from te_schemas import SchemaBase
+
+
+def _validate_action_pair_weights(
+    weights: typing.Dict[str, typing.Dict[str, float]],
+) -> None:
+    for action_id, row in weights.items():
+        if not action_id or any(not other_id for other_id in row):
+            raise ValidationError("Action IDs in the weight matrix cannot be empty.")
+        for weight in row.values():
+            if (
+                isinstance(weight, bool)
+                or not math.isfinite(weight)
+                or not -1.0 <= weight <= 1.0
+            ):
+                raise ValidationError("Action-pair weights must be between -1 and 1.")
+    action_ids = set(weights)
+    for row in weights.values():
+        action_ids.update(row)
+    for action_a in action_ids:
+        for action_b in action_ids:
+            weight = weights.get(action_a, {}).get(
+                action_b, 1.0 if action_a == action_b else 0.0
+            )
+            reverse_weight = weights.get(action_b, {}).get(
+                action_a, 1.0 if action_a == action_b else 0.0
+            )
+            if not math.isclose(weight, reverse_weight, rel_tol=0.0, abs_tol=1e-12):
+                raise ValidationError("Action-pair weights must be symmetric.")
 
 
 @marshmallow_dataclass.dataclass
@@ -228,15 +257,19 @@ class LDNOptimizationSettings(SchemaBase):
     worker_threads: int = dataclasses.field(
         default=1, metadata={"validate": validate.Range(min=1, max=16)}
     )
-    compactness_mode: typing.Literal["auto", "greedy", "full"] = "auto"
+    compactness_mode: typing.Literal["fast", "balanced", "thorough", "full"] = (
+        "balanced"
+    )
     risk_raster_path: typing.Optional[str] = None
     compactness: bool = True
     compactness_balance: typing.Literal["auto", "efficient", "compact"] = "auto"
     compactness_max_loss_percent: float = dataclasses.field(
         default=10.0, metadata={"validate": validate.Range(min=0.0, max=50.0)}
     )
-    compactness_adjacency: typing.Literal["same_intervention", "any_intervention"] = (
-        "same_intervention"
+    compactness_action_weights: typing.Optional[
+        typing.Dict[str, typing.Dict[str, float]]
+    ] = dataclasses.field(
+        default=None, metadata={"validate": _validate_action_pair_weights}
     )
     compactness_strength: typing.Optional[float] = dataclasses.field(
         default=None, metadata={"validate": validate.Range(min=0.0)}
